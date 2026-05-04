@@ -1,0 +1,151 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  name      String
+  email     String   @unique
+  phone     String
+  password  String
+  role      String   // PATIENT, DOCTOR, ADMIN
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  doctorProfile Doctor?
+  appointments  Appointment[]
+
+  @@map("users")
+}
+
+model Hospital {
+  id          String @id @default(cuid())
+  name        String @unique
+  city        String?
+  address     String
+  phone       String
+  email       String
+  latitude    Float?
+  longitude   Float?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  doctors     Doctor[]
+  bloodStocks BloodStock[]
+  ambulances  Ambulance[]
+
+  @@map("hospitals")
+}
+
+model Speciality {
+  id        String @id @default(cuid())
+  name      String @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  doctors Doctor[]
+
+  @@map("specialities")
+}
+
+model Doctor {
+  id           String @id @default(cuid())
+  userId       String @unique
+  hospitalId   String
+  specialityId String
+  experience   Int
+  consultationFee Float
+  available    Boolean @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  // Relations
+  user       User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  hospital   Hospital     @relation(fields: [hospitalId], references: [id])
+  speciality Speciality   @relation(fields: [specialityId], references: [id])
+  appointments Appointment[]
+  timeSlots  TimeSlot[]
+
+  @@map("doctors")
+}
+
+model TimeSlot {
+  id           String @id @default(cuid())
+  doctorId     String
+  date         DateTime
+  time         String
+  isAvailable  Boolean @default(true)
+  appointmentId String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  // Relations
+  doctor      Doctor       @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+  appointment Appointment? @relation(fields: [appointmentId], references: [id])
+
+  @@unique([doctorId, date, time])
+  @@map("time_slots")
+}
+
+model BloodStock {
+  id             String   @id @default(cuid())
+  hospitalId     String
+  bloodGroup     String   // A+, A-, B+, B-, O+, O-, AB+, AB-
+  unitsAvailable Int      @default(0)
+  lastUpdated    DateTime @default(now())
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  // Relations
+  hospital Hospital @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
+
+  @@unique([hospitalId, bloodGroup])
+  @@map("blood_stocks")
+}
+
+model Ambulance {
+  id          String   @id @default(cuid())
+  hospitalId  String
+  driverName  String
+  phone       String
+  status      String   @default("AVAILABLE") // AVAILABLE, BUSY
+  location    String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  hospital Hospital @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
+
+  @@map("ambulances")
+}
+
+model Appointment {
+  id           String     @id @default(cuid())
+  userId       String
+  doctorId     String
+  hospitalId   String
+  specialityId String
+  date         DateTime
+  time         String
+  queueNumber  Int
+  status       String @default("SCHEDULED") // SCHEDULED, CONFIRMED, IN_PROGRESS, COMPLETED, CANCELLED, NO_SHOW
+  notes        String?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime @updatedAt
+
+  // Relations
+  user       User      @relation(fields: [userId], references: [id])
+  doctor     Doctor    @relation(fields: [doctorId], references: [id])
+  timeSlots  TimeSlot[]
+
+  @@map("appointments")
+}
+
